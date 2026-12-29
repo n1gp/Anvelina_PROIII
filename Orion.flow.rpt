@@ -1,5 +1,5 @@
 Flow report for Orion
-Fri Sep 25 12:29:07 2026
+Mon Dec 28 22:34:47 2026
 Quartus Prime Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
 
 
@@ -41,17 +41,17 @@ on the Quartus Prime software download page.
 +--------------------------------------------------------------------------------------+
 ; Flow Summary                                                                         ;
 +------------------------------------+-------------------------------------------------+
-; Flow Status                        ; Successful - Fri Sep 25 12:28:38 2026           ;
+; Flow Status                        ; Successful - Mon Dec 28 22:34:19 2026           ;
 ; Quartus Prime Version              ; 25.1std.0 Build 1129 10/21/2025 SC Lite Edition ;
 ; Revision Name                      ; Orion                                           ;
 ; Top-level Entity Name              ; Orion                                           ;
 ; Family                             ; Cyclone IV E                                    ;
 ; Device                             ; EP4CE115F29I7                                   ;
 ; Timing Models                      ; Final                                           ;
-; Total logic elements               ; 97,553 / 114,480 ( 85 % )                       ;
-;     Total combinational functions  ; 76,909 / 114,480 ( 67 % )                       ;
-;     Dedicated logic registers      ; 76,028 / 114,480 ( 66 % )                       ;
-; Total registers                    ; 76038                                           ;
+; Total logic elements               ; 97,592 / 114,480 ( 85 % )                       ;
+;     Total combinational functions  ; 76,943 / 114,480 ( 67 % )                       ;
+;     Dedicated logic registers      ; 76,050 / 114,480 ( 66 % )                       ;
+; Total registers                    ; 76060                                           ;
 ; Total pins                         ; 179 / 529 ( 34 % )                              ;
 ; Total virtual pins                 ; 0                                               ;
 ; Total memory bits                  ; 1,229,728 / 3,981,312 ( 31 % )                  ;
@@ -65,7 +65,7 @@ on the Quartus Prime software download page.
 +-------------------+---------------------+
 ; Option            ; Setting             ;
 +-------------------+---------------------+
-; Start date & time ; 09/25/2026 12:16:36 ;
+; Start date & time ; 12/28/2026 22:22:21 ;
 ; Main task         ; Compilation         ;
 ; Revision Name     ; Orion               ;
 +-------------------+---------------------+
@@ -80,7 +80,7 @@ on the Quartus Prime software download page.
 ; ALLOW_POWER_UP_DONT_CARE                   ; Off                                    ; On            ; --          ; --         ;
 ; ALLOW_REGISTER_RETIMING                    ; Off                                    ; On            ; --          ; --         ;
 ; AUTO_MERGE_PLLS                            ; Off                                    ; On            ; --          ; --         ;
-; COMPILER_SIGNATURE_ID                      ; 26601950300764.179035299628704         ; --            ; --          ; --         ;
+; COMPILER_SIGNATURE_ID                      ; 26601950300764.179851454161289         ; --            ; --          ; --         ;
 ; FITTER_AGGRESSIVE_ROUTABILITY_OPTIMIZATION ; Always                                 ; Automatically ; --          ; --         ;
 ; FITTER_AUTO_EFFORT_DESIRED_SLACK_MARGIN    ; 1 ns                                   ; 0 ns          ; --          ; --         ;
 ; MAX_CORE_JUNCTION_TEMP                     ; 100                                    ; --            ; --          ; --         ;
@@ -125,11 +125,11 @@ on the Quartus Prime software download page.
 +----------------------+--------------+-------------------------+---------------------+------------------------------------+
 ; Module Name          ; Elapsed Time ; Average Processors Used ; Peak Virtual Memory ; Total CPU Time (on all processors) ;
 +----------------------+--------------+-------------------------+---------------------+------------------------------------+
-; Analysis & Synthesis ; 00:02:47     ; 1.2                     ; 1534 MB             ; 00:02:59                           ;
-; Fitter               ; 00:08:46     ; 1.6                     ; 4392 MB             ; 00:47:54                           ;
-; Assembler            ; 00:00:06     ; 1.0                     ; 714 MB              ; 00:00:06                           ;
-; Timing Analyzer      ; 00:00:27     ; 2.2                     ; 1730 MB             ; 00:00:46                           ;
-; Total                ; 00:12:06     ; --                      ; --                  ; 00:51:45                           ;
+; Analysis & Synthesis ; 00:02:43     ; 1.2                     ; 1732 MB             ; 00:02:55                           ;
+; Fitter               ; 00:08:45     ; 1.6                     ; 4495 MB             ; 00:47:37                           ;
+; Assembler            ; 00:00:06     ; 1.0                     ; 718 MB              ; 00:00:06                           ;
+; Timing Analyzer      ; 00:00:26     ; 2.2                     ; 1730 MB             ; 00:00:45                           ;
+; Total                ; 00:12:00     ; --                      ; --                  ; 00:51:23                           ;
 +----------------------+--------------+-------------------------+---------------------+------------------------------------+
 
 

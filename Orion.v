@@ -730,6 +730,12 @@
 
 2026	Sep 20 - (N1GP) Added a 3 stage CDC multi-clock transfer per AI recommendations to improve
                         clock separation and per build robustness (cdc_mcp_3stage).
+
+2026    Sep 30 - (N1GP) Cleared the DF bit in ip_send.v and added back the incrementing ip_id
+                        for better debugging capability.
+
+2026    Dec 29 - (N1GP) Added ADC1 capability to Wideband data.
+
 */
 
 module Orion(
@@ -966,7 +972,7 @@ parameter IF_TPD  = 2;
 
 localparam board_type = 8'h05;		  	// 00 for Metis, 01 for Hermes, 02 for Griffin, 03 for Angelia, and 05 for Orion
 parameter  Orion_version = 8'd22;			// FPGA code version
-parameter  beta_version = 8'd16;	// Should be 0 for official release
+parameter  beta_version = 8'd17;	// Should be 0 for official release
 parameter  protocol_version = 8'd44;	// openHPSDR protocol version implemented
 
 //--------------------------------------------------------------
@@ -1216,7 +1222,7 @@ sdr_send #(board_type, NR, master_clock, protocol_version) sdr_send_inst(
 	.High_Priority_to_PC_port(High_Priority_to_PC_port),			
 	.Rx0_port(Rx0_port),
 	.Mic_port(Mic_port),
-	.Wideband_ADC0_port(Wideband_ADC0_port),
+	.Wideband_ADC_port(Wideband_ADC0_port + Wideband_enable[1]),
 	.Wideband_packets_per_frame(Wideband_packets_per_frame),  
 	
 	//outputs
@@ -1233,7 +1239,7 @@ sdr_send #(board_type, NR, master_clock, protocol_version) sdr_send_inst(
 	.CC_ack(CC_ack),							// ack to CC_encoder that send request received
 	.WB_ack(WB_ack),							// ack to WB controller that send request received	
 	.phy_ready(phy_ready),					// set when PHY is not sending DDC data
-	.discovery_ACK(discovery_ACK),		// set to acknowlege discovery reply received
+	.discovery_ACK(discovery_ACK)		// set to acknowlege discovery reply received
 	 ); 		
 
 //---------------------------------------------------------
