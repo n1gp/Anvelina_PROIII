@@ -1,5 +1,5 @@
 Flow report for Orion
-Mon Dec 28 22:34:47 2026
+Wed Dec 30 13:34:25 2026
 Quartus Prime Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
 
 
@@ -41,20 +41,20 @@ on the Quartus Prime software download page.
 +--------------------------------------------------------------------------------------+
 ; Flow Summary                                                                         ;
 +------------------------------------+-------------------------------------------------+
-; Flow Status                        ; Successful - Mon Dec 28 22:34:19 2026           ;
+; Flow Status                        ; Successful - Wed Dec 30 13:33:57 2026           ;
 ; Quartus Prime Version              ; 25.1std.0 Build 1129 10/21/2025 SC Lite Edition ;
 ; Revision Name                      ; Orion                                           ;
 ; Top-level Entity Name              ; Orion                                           ;
 ; Family                             ; Cyclone IV E                                    ;
 ; Device                             ; EP4CE115F29I7                                   ;
 ; Timing Models                      ; Final                                           ;
-; Total logic elements               ; 97,592 / 114,480 ( 85 % )                       ;
-;     Total combinational functions  ; 76,943 / 114,480 ( 67 % )                       ;
-;     Dedicated logic registers      ; 76,050 / 114,480 ( 66 % )                       ;
-; Total registers                    ; 76060                                           ;
+; Total logic elements               ; 97,984 / 114,480 ( 86 % )                       ;
+;     Total combinational functions  ; 77,123 / 114,480 ( 67 % )                       ;
+;     Dedicated logic registers      ; 76,250 / 114,480 ( 67 % )                       ;
+; Total registers                    ; 76260                                           ;
 ; Total pins                         ; 179 / 529 ( 34 % )                              ;
 ; Total virtual pins                 ; 0                                               ;
-; Total memory bits                  ; 1,229,728 / 3,981,312 ( 31 % )                  ;
+; Total memory bits                  ; 1,491,872 / 3,981,312 ( 37 % )                  ;
 ; Embedded Multiplier 9-bit elements ; 298 / 532 ( 56 % )                              ;
 ; Total PLLs                         ; 4 / 4 ( 100 % )                                 ;
 +------------------------------------+-------------------------------------------------+
@@ -65,7 +65,7 @@ on the Quartus Prime software download page.
 +-------------------+---------------------+
 ; Option            ; Setting             ;
 +-------------------+---------------------+
-; Start date & time ; 12/28/2026 22:22:21 ;
+; Start date & time ; 12/30/2026 13:22:05 ;
 ; Main task         ; Compilation         ;
 ; Revision Name     ; Orion               ;
 +-------------------+---------------------+
@@ -80,7 +80,7 @@ on the Quartus Prime software download page.
 ; ALLOW_POWER_UP_DONT_CARE                   ; Off                                    ; On            ; --          ; --         ;
 ; ALLOW_REGISTER_RETIMING                    ; Off                                    ; On            ; --          ; --         ;
 ; AUTO_MERGE_PLLS                            ; Off                                    ; On            ; --          ; --         ;
-; COMPILER_SIGNATURE_ID                      ; 26601950300764.179851454161289         ; --            ; --          ; --         ;
+; COMPILER_SIGNATURE_ID                      ; 26601950300764.179865492554126         ; --            ; --          ; --         ;
 ; FITTER_AGGRESSIVE_ROUTABILITY_OPTIMIZATION ; Always                                 ; Automatically ; --          ; --         ;
 ; FITTER_AUTO_EFFORT_DESIRED_SLACK_MARGIN    ; 1 ns                                   ; 0 ns          ; --          ; --         ;
 ; MAX_CORE_JUNCTION_TEMP                     ; 100                                    ; --            ; --          ; --         ;
@@ -125,11 +125,11 @@ on the Quartus Prime software download page.
 +----------------------+--------------+-------------------------+---------------------+------------------------------------+
 ; Module Name          ; Elapsed Time ; Average Processors Used ; Peak Virtual Memory ; Total CPU Time (on all processors) ;
 +----------------------+--------------+-------------------------+---------------------+------------------------------------+
-; Analysis & Synthesis ; 00:02:43     ; 1.2                     ; 1732 MB             ; 00:02:55                           ;
-; Fitter               ; 00:08:45     ; 1.6                     ; 4495 MB             ; 00:47:37                           ;
-; Assembler            ; 00:00:06     ; 1.0                     ; 718 MB              ; 00:00:06                           ;
-; Timing Analyzer      ; 00:00:26     ; 2.2                     ; 1730 MB             ; 00:00:45                           ;
-; Total                ; 00:12:00     ; --                      ; --                  ; 00:51:23                           ;
+; Analysis & Synthesis ; 00:02:46     ; 1.2                     ; 1631 MB             ; 00:02:58                           ;
+; Fitter               ; 00:08:37     ; 1.6                     ; 4384 MB             ; 00:47:26                           ;
+; Assembler            ; 00:00:06     ; 1.0                     ; 720 MB              ; 00:00:06                           ;
+; Timing Analyzer      ; 00:00:26     ; 2.2                     ; 1724 MB             ; 00:00:45                           ;
+; Total                ; 00:11:55     ; --                      ; --                  ; 00:51:15                           ;
 +----------------------+--------------+-------------------------+---------------------+------------------------------------+
 
 

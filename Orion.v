@@ -1169,7 +1169,10 @@ sdr_receive sdr_receive_inst(
 //                               sdr rx, tx & IF clock domain transfers
 //-----------------------------------------------------------------------------
 wire run_sync;
-wire wideband_sync;
+wire wideband0_sync;
+wire wideband1_sync;
+wire wideband0 = Wideband_enable[0];
+wire wideband1 = Wideband_enable[1];
 wire discovery_reply_sync;
 
 // transfer tx clock domain signals to rx clock domain
@@ -1179,7 +1182,8 @@ sync sync_inst2(.clock(rx_clock), .sig_in(discovery_ACK), .sig_out(discovery_ACK
 // transfer rx clock domain signals to tx clock domain  
 sync sync_inst5(.clock(tx_clock), .sig_in(discovery_reply), .sig_out(discovery_reply_sync)); 
 sync sync_inst6(.clock(tx_clock), .sig_in(run), .sig_out(run_sync)); 
-sync sync_inst7(.clock(tx_clock), .sig_in(wideband), .sig_out(wideband_sync));
+sync sync_inst7_0 (.clock(tx_clock), .sig_in(wideband0), .sig_out(wideband0_sync));
+sync sync_inst7_1 (.clock(tx_clock), .sig_in(wideband1), .sig_out(wideband1_sync));
 
 
 //-----------------------------------------------------------------------------
@@ -1200,9 +1204,12 @@ sdr_send #(board_type, NR, master_clock, protocol_version) sdr_send_inst(
 	.udp_tx_active(udp_tx_active),
 	.discovery(discovery_reply_sync),
 	.run(run_sync),
-	.wideband(wideband_sync),
-	.sp_data_ready(sp_data_ready),
-	.sp_fifo_rddata(sp_fifo_rddata),		// **** why the odd name - use spectrum_data ?
+	.wideband0         (wideband0_sync),
+	.wideband1         (wideband1_sync),
+	.sp_data_ready0    (sp_data_ready0),
+	.sp_data_ready1    (sp_data_ready1),
+	.sp_fifo_rddata0   (sp_fifo_rddata0),
+	.sp_fifo_rddata1   (sp_fifo_rddata1),
 	.local_mac(local_mac),
 	.code_version(Orion_version),
 	.beta_version(beta_version),
@@ -1222,7 +1229,7 @@ sdr_send #(board_type, NR, master_clock, protocol_version) sdr_send_inst(
 	.High_Priority_to_PC_port(High_Priority_to_PC_port),			
 	.Rx0_port(Rx0_port),
 	.Mic_port(Mic_port),
-	.Wideband_ADC_port(Wideband_ADC0_port + Wideband_enable[1]),
+	.Wideband_ADC0_port(Wideband_ADC0_port),
 	.Wideband_packets_per_frame(Wideband_packets_per_frame),  
 	
 	//outputs
@@ -1231,13 +1238,15 @@ sdr_send #(board_type, NR, master_clock, protocol_version) sdr_send_inst(
 	.udp_tx_length(udp_tx_length),
 	.udp_tx_request(udp_tx_request),
 	.fifo_rdreq(fifo_rdreq),				// high to indicate read from Rx fifo required
-	.sp_fifo_rdreq	(sp_fifo_rdreq	),		// high to indicate read from spectrum fifo required
+	.sp_fifo_rdreq0    (sp_fifo_rdreq0),            // high to indicate read from spectrum fifo required
+	.sp_fifo_rdreq1    (sp_fifo_rdreq1),
 	.erase_done_ACK(erase_done_ACK),		
 	.send_more_ACK(send_more_ACK),
 	.sdr_send_port(sdr_send_port),
 	.mic_fifo_rdreq(mic_fifo_rdreq),		// high to indicate read from mic fifo required
 	.CC_ack(CC_ack),							// ack to CC_encoder that send request received
-	.WB_ack(WB_ack),							// ack to WB controller that send request received	
+	.WB_ack0           (WB_ack0),                                           // ack to WB controller that send request received
+	.WB_ack1           (WB_ack1),
 	.phy_ready(phy_ready),					// set when PHY is not sending DDC data
 	.discovery_ACK(discovery_ACK)		// set to acknowlege discovery reply received
 	 ); 		
@@ -1447,28 +1456,6 @@ mic_I2S mic_I2S_inst (.clock(CBCLK), .CLRCLK(CLRCLK), .in(CDOUT), .mic_data(mic_
 		
 */
 
-wire  sp_fifo_rdreq;
-wire [7:0]sp_fifo_rddata;
-wire sp_fifo_wrempty;
-wire sp_fifo_wrfull;
-wire sp_fifo_wrreq;
-
-
-//-----------------------------------------------------------------------------
-//   Wideband Spectrum Data 
-//-----------------------------------------------------------------------------
-
-//	When sp_fifo_wrempty fill fifo with 'user selected' # words of consecutive ADC samples.
-// Pass sp_data_ready to sdr_send to indicate that data is available.
-// Reset fifo when !wideband so the data always starts at a known state.
-// The time between fifo fills is set by the user (0-255mS). . The number of  samples sent per UDP frame is set by the user
-// (default to 1024) as is the sample size (defaults to 16 bits).
-// The number of frames sent, per fifo fill, is set by the user - currently set at 8 i.e. 4,096 samples. 
-
-
-wire have_sp_data;
-
-wire wideband = (Wideband_enable[0] | Wideband_enable[1]);  							// enable Wideband data if either selected
 //==============================================================================
 // TPDF Dither for Wideband stream (SpectraCom / Thetis waterfall)
 //==============================================================================
@@ -1501,36 +1488,91 @@ wire signed [15:0] dithered_ADC1 = (sum_adc1 > MAX_16) ? MAX_16 :
                                    (sum_adc1 < MIN_16) ? MIN_16 :
                                    sum_adc1[15:0];
 
-wire [15:0] Wideband_source = Wideband_enable[0] ? dithered_ADC0 : dithered_ADC1;	// select dithered Wideband data source ADC0 or ADC1
+// --- ADC0 Wideband Capture Path ---
+wire        have_sp_data0;
+wire        sp_fifo_wrreq0, sp_fifo_wrfull0, sp_fifo_wrempty0;
+wire        sp_fifo_rdreq0;
+wire [7:0]  sp_fifo_rddata0;
 
-SP_fifo  SPF (.aclr(!wideband), .wrclk (C122_clk), .rdclk(tx_clock), 
-             .wrreq (sp_fifo_wrreq), .data ({Wideband_source[7:0], Wideband_source[15:8]}), .rdreq (sp_fifo_rdreq),
-             .q(sp_fifo_rddata), .wrfull(sp_fifo_wrfull), .wrempty(sp_fifo_wrempty)); 	
-				 
-sp_rcv_ctrl SPC (.clk(C122_clk), .reset(0), .sp_fifo_wrempty(sp_fifo_wrempty),
-                 .sp_fifo_wrfull(sp_fifo_wrfull), .write(sp_fifo_wrreq), .have_sp_data(have_sp_data));	
-				 
+
+//-----------------------------------------------------------------------------
+//   Wideband Spectrum Data 
+//-----------------------------------------------------------------------------
+
+//	When sp_fifo_wrempty fill fifo with 'user selected' # words of consecutive ADC samples.
+// Pass sp_data_ready to sdr_send to indicate that data is available.
+// Reset fifo when !wideband so the data always starts at a known state.
+// The time between fifo fills is set by the user (0-255mS). . The number of  samples sent per UDP frame is set by the user
+// (default to 1024) as is the sample size (defaults to 16 bits).
+// The number of frames sent, per fifo fill, is set by the user - currently set at 8 i.e. 4,096 samples. 
+
+SP_fifo SPF0 (
+  .aclr    (!wideband0),
+  .wrclk   (C122_clk),
+  .rdclk   (tx_clock),
+  .wrreq   (sp_fifo_wrreq0),
+  .data    ({dithered_ADC0[7:0], dithered_ADC0[15:8]}),
+  .rdreq   (sp_fifo_rdreq0),
+  .q       (sp_fifo_rddata0),
+  .wrfull  (sp_fifo_wrfull0),
+  .wrempty (sp_fifo_wrempty0)
+);
+
+sp_rcv_ctrl SPC0 (
+  .clk             (C122_clk),
+  .reset           (1'b0),
+  .sp_fifo_wrempty (sp_fifo_wrempty0),
+  .sp_fifo_wrfull  (sp_fifo_wrfull0),
+  .write           (sp_fifo_wrreq0),
+  .have_sp_data    (have_sp_data0)
+);
+
+// --- ADC1 Wideband Capture Path ---
+wire        have_sp_data1;
+wire        sp_fifo_wrreq1, sp_fifo_wrfull1, sp_fifo_wrempty1;
+wire        sp_fifo_rdreq1;
+wire [7:0]  sp_fifo_rddata1;
+
+SP_fifo SPF1 (
+  .aclr    (!wideband1),
+  .wrclk   (C122_clk),
+  .rdclk   (tx_clock),
+  .wrreq   (sp_fifo_wrreq1),
+  .data    ({dithered_ADC1[7:0], dithered_ADC1[15:8]}),
+  .rdreq   (sp_fifo_rdreq1),
+  .q       (sp_fifo_rddata1),
+  .wrfull  (sp_fifo_wrfull1),
+  .wrempty (sp_fifo_wrempty1)
+);
+
+sp_rcv_ctrl SPC1 (
+  .clk             (C122_clk),
+  .reset           (1'b0),
+  .sp_fifo_wrempty (sp_fifo_wrempty1),
+  .sp_fifo_wrfull  (sp_fifo_wrfull1),
+  .write           (sp_fifo_wrreq1),
+  .have_sp_data    (have_sp_data1)
+);
+
 // **** TODO: change number of samples in FIFO (presently 16k) based on user selection **** 
 
+// --- Shared Update Timer, Independent Ready Flags ---
+wire [17:0] update_rate = 18'd125000;
+reg         sp_data_ready0, sp_data_ready1;
+reg  [24:0] wb_counter;
+wire        WB_ack0, WB_ack1;
 
-// wire [:0] update_rate = 100T ?  12500 : 125000; // **** TODO: need to change counter target when run at 100T.
-wire [17:0] update_rate = 125000;
-
-reg  sp_data_ready;
-reg [24:0]wb_counter;
-wire WB_ack;
-
-always @ (posedge tx_clock)	
-begin
-	if (wb_counter == (Wideband_update_rate * update_rate)) begin	  // max delay 255mS
-		wb_counter <= 25'd0;
-		if (have_sp_data & wideband) sp_data_ready <= 1'b1;	  
-	end
-	else begin 
-			wb_counter <= wb_counter + 25'd1;
-			if (WB_ack) sp_data_ready <= 0;  // wait for confirmation that request has been seen
-	end
-end	
+always @(posedge tx_clock) begin
+  if (wb_counter == (Wideband_update_rate * update_rate)) begin
+    wb_counter <= 25'd0;
+    if (have_sp_data0 & wideband0) sp_data_ready0 <= 1'b1;
+    if (have_sp_data1 & wideband1) sp_data_ready1 <= 1'b1;
+  end else begin
+    wb_counter <= wb_counter + 25'd1;
+    if (WB_ack0) sp_data_ready0 <= 1'b0;
+    if (WB_ack1) sp_data_ready1 <= 1'b0;
+  end
+end
 
 
 //----------------------------------------------------

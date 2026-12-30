@@ -1,16 +1,16 @@
-Fitter Status : Successful - Mon Dec 28 22:34:01 2026
+Fitter Status : Successful - Wed Dec 30 13:33:40 2026
 Quartus Prime Version : 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
 Revision Name : Orion
 Top-level Entity Name : Orion
 Family : Cyclone IV E
 Device : EP4CE115F29I7
 Timing Models : Final
-Total logic elements : 97,592 / 114,480 ( 85 % )
-    Total combinational functions : 76,943 / 114,480 ( 67 % )
-    Dedicated logic registers : 76,050 / 114,480 ( 66 % )
-Total registers : 76060
+Total logic elements : 97,984 / 114,480 ( 86 % )
+    Total combinational functions : 77,123 / 114,480 ( 67 % )
+    Dedicated logic registers : 76,250 / 114,480 ( 67 % )
+Total registers : 76260
 Total pins : 179 / 529 ( 34 % )
 Total virtual pins : 0
-Total memory bits : 1,229,728 / 3,981,312 ( 31 % )
+Total memory bits : 1,491,872 / 3,981,312 ( 37 % )
 Embedded Multiplier 9-bit elements : 298 / 532 ( 56 % )
 Total PLLs : 4 / 4 ( 100 % )

@@ -29,14 +29,17 @@ module sdr_send(
 	input tx_clock,
 	input udp_tx_active,
 	input run,
-	input wideband,
+	input wideband0,
+	input wideband1,
 	input [47:0]local_mac,
 	input [7:0] code_version,
 	input [7:0] beta_version,
 	input discovery, 
 	input [8:0]Rx_data[0:NR-1] /* ramstyle = "logic" */,			// Rx data to send to PHY
-	input sp_data_ready,
-	input [7:0] sp_fifo_rddata,
+	input sp_data_ready0,
+	input sp_data_ready1,
+	input [7:0] sp_fifo_rddata0,
+	input [7:0] sp_fifo_rddata1,
 	input udp_tx_enable,
 	input erase_done,						// set to send EPCS16 erased to PC
 	input send_more,						// set to request more EPCS16 data
@@ -52,7 +55,7 @@ module sdr_send(
 	input [15:0] High_Priority_to_PC_port,
 	input [15:0] Rx0_port,
 	input [15:0] Mic_port,
-	input [15:0] Wideband_ADC_port,
+	input [15:0] Wideband_ADC0_port,
 	input [7:0] Wideband_packets_per_frame,
 	
 	output reg disc_run_enable,
@@ -60,13 +63,15 @@ module sdr_send(
 	output [7:0] udp_tx_data,
 	output reg [15:0] udp_tx_length,
 	output reg fifo_rdreq[0:NR-1],	// high to indicate read from Rx fifo required
-	output reg sp_fifo_rdreq,	   	// high to indicate read from wideband spectrum fifo required
+	output reg sp_fifo_rdreq0,	   	// high to indicate read from wideband spectrum fifo required
+	output reg sp_fifo_rdreq1,
 	output reg mic_fifo_rdreq,			// high to indicate read from mic fifo required
 	output reg send_more_ACK,
 	output reg erase_done_ACK,
 	output reg [15:0] sdr_send_port,
 	output reg CC_ack,
-	output reg WB_ack,
+	output reg WB_ack0,
+	output reg WB_ack1,
 	output reg phy_ready,				// this set when no DDC data is being sent. Used when changing modes for PureSignal
 	output reg discovery_ACK			// set to indictate that a discovery reply has been received. 
 );
@@ -103,19 +108,23 @@ localparam
 	
 //(* ramstyle = "logic" *) reg [31:0] Rx_sequence_number[0:7];	// use registers for speed.
 reg [31:0] Rx_sequence_number[0:NR-1];	
-reg [31:0] spec_seq_number = 0;
 reg [31:0] mic_seq_number = 0;
 reg [31:0] CC_seq_number = 0;
 reg [7:0]  status;
-reg [7:0]  wideband_count = 0;  // max of 255 blocks = 255 * 512 = 130,560 samples 
-reg send_wb_block;
 reg [7:0]  select;					// used to select data on mux and demux. *** increase when more Rx added *****
 reg [7:0] tx_data;
 reg [63:0] time_stamp = 0;
 reg [15:0] bits_per_sample = 16'd24;
 reg [15:0] samples_frame;
 reg [2:0] rx_count;
+reg        wb_sel; // 0 = ADC0, 1 = ADC1
+reg [31:0] spec_seq_number0, spec_seq_number1;
+reg [7:0]  wideband_count0, wideband_count1;
+reg        send_wb_block0, send_wb_block1;
 reg realign;
+
+wire [31:0] active_spec_seq = wb_sel ? spec_seq_number1 : spec_seq_number0;
+wire [7:0]  active_wb_data  = wb_sel ? sp_fifo_rddata1  : sp_fifo_rddata0;
 
 // response payload followed by 50 x 0x01
 reg [RES_H_BIT:0] response_tx_bits; // new protocol
@@ -142,94 +151,107 @@ always @(posedge tx_clock)
   else begin
 
   case (state)
-		IDLE: 
-			begin
-				disc_run_enable <= 1'b0;
-				udp_tx_request <= 1'b0;
-				send_response <= 1'b0;
-				byte_no <= 16'd0; 
-				sdr_send_port <= 16'd1024; // set base to 1024
-				sp_fifo_rdreq <= 1'b0;
-				mic_fifo_rdreq <= 1'b0;
-				udp_tx_length <= 16'd0;
-				fifo_rdreq[0] <= 1'b0;
-				if (NR > 1) fifo_rdreq[1] <= 1'b0;
-				if (NR > 2) fifo_rdreq[2] <= 1'b0;
-				if (NR > 3) fifo_rdreq[3] <= 1'b0;
-				if (NR > 4) fifo_rdreq[4] <= 1'b0;
-				if (NR > 5) fifo_rdreq[5] <= 1'b0;
-				if (NR > 6) fifo_rdreq[6] <= 1'b0;
-				if (NR > 7) fifo_rdreq[7] <= 1'b0;
-				if (!send_more)  send_more_ACK  <= 1'b0;		// clear ACK when sdr_receiver has seen our ACK
-				if (!erase_done) erase_done_ACK <= 1'b0;		// clear ACK when ASMI_interface has seen our ACK
-				if (!discovery)  discovery_ACK  <= 1'b0;		// clear ACK when sdr_receiver has seen our ACK
-				if (!wideband) spec_seq_number <= 32'd0;
-				
-				// *** NOTE: can reply to Discovery if already running *****	
-				if (discovery) begin
-					// sequence number set to zero for future use
-					response_tx_bits <= {32'd0, (8'd02 + {7'b0,run}), local_mac, board_type, protocol_version,
-							code_version, 48'd0, number_Rx, 8'd1, 8'd0, beta_version};
-					state <= response;			// **** change HEADER_LENGTH when making changes here ****
-					if (run) disc_run_enable <= 1'b1;
-				end 
-				
-				else if (erase_done) begin
-					response_tx_bits <= {32'd0, 8'd03, local_mac, code_version, board_type, 88'd0}; 	// sequence number set to zero for future use
-					state <= response;
-				end 
-				
-				else if (send_more) begin
-					response_tx_bits <= {sequence_number, 8'd04, local_mac, code_version, board_type, checksum, 72'd0}; 
-					state <= response;
-				end 
+		IDLE:
+		begin
+		    disc_run_enable <= 1'b0;
+		    udp_tx_request  <= 1'b0;
+		    send_response   <= 1'b0;
+		    byte_no         <= 16'd0; 
+		    sdr_send_port   <= 16'd1024; // set base to 1024
+		    sp_fifo_rdreq0  <= 1'b0;
+		    sp_fifo_rdreq1  <= 1'b0;
+		    mic_fifo_rdreq  <= 1'b0;
+		    udp_tx_length   <= 16'd0;
+		    fifo_rdreq[0]   <= 1'b0;
+		    if (NR > 1) fifo_rdreq[1] <= 1'b0;
+		    if (NR > 2) fifo_rdreq[2] <= 1'b0;
+		    if (NR > 3) fifo_rdreq[3] <= 1'b0;
+		    if (NR > 4) fifo_rdreq[4] <= 1'b0;
+		    if (NR > 5) fifo_rdreq[5] <= 1'b0;
+		    if (NR > 6) fifo_rdreq[6] <= 1'b0;
+		    if (NR > 7) fifo_rdreq[7] <= 1'b0;
+		    if (!send_more)  send_more_ACK  <= 1'b0;
+		    if (!erase_done) erase_done_ACK <= 1'b0;
+		    if (!discovery)  discovery_ACK  <= 1'b0;
+    
+		    if (!wideband0) spec_seq_number0 <= 32'd0;
+		    if (!wideband1) spec_seq_number1 <= 32'd0;
 
-				else if (run && CC_data_ready) state <= CC_SEND;    // highest priority data 
-				
-				else if (run && mic_fifo_ready) state <= MIC_SEND;
-				
-				else if (run && wideband && sp_data_ready) state <= WIDEBAND;  // do for first WB packet
-				
-				else if (run)				
-				begin 				
-					if (port_index == NR) begin	// send wideband data only when all  DDC data has been sent 
-						port_index <= 8'd0;
-						if (wideband && send_wb_block) begin 
-							state <= WIDEBAND;
-						end 
-					end 
-					else begin
-						if (fifo_ready[port_index]) begin
-							//udp_tx_length <= tx_length[port_index]; //PC_LENGTH + (samples_per_frame[k] * 16'd6) + 12;			
-							//udp_tx_length <= 16'd1444;
-							//port_ID <= 8'd11 + port_index;		// set from_port to base + j i.e. 1035 + j
-							//samples_frame <= 16'd238;
-							select <= port_index;
-							//samples_frame <= samples_per_frame[port_index];
-							state <= RX_SEND;
-						end
-						port_index <= port_index + 1'd1;
-					end
-				end 
-					
-				else  if (!run) begin 		// not running so reset all sequence numbers.
-					Rx_sequence_number[0] <= 32'd0;
-					if (NR > 1) Rx_sequence_number[1] <= 32'd0;
-					if (NR > 2) Rx_sequence_number[2] <= 32'd0;
-					if (NR > 3) Rx_sequence_number[3] <= 32'd0;
-					if (NR > 4) Rx_sequence_number[4] <= 32'd0;
-					if (NR > 5) Rx_sequence_number[5] <= 32'd0;
-					if (NR > 6) Rx_sequence_number[6] <= 32'd0;
-					if (NR > 7) Rx_sequence_number[7] <= 32'd0;
-   					mic_seq_number <= 32'd0;
-					CC_seq_number <= 32'd0;
-					spec_seq_number <= 32'd0;
-					wideband_count <= 8'd0;
-					send_wb_block <= 1'b0;
-				end 
-			end
-			
-			
+		    // *** NOTE: can reply to Discovery if already running *****    
+		    if (discovery) begin
+		        response_tx_bits <= {32'd0, (8'd02 + {7'b0,run}), local_mac, board_type, protocol_version,
+		                        code_version, 48'd0, number_Rx, 8'd1, 8'd0, beta_version};
+		        state <= response;
+		        if (run) disc_run_enable <= 1'b1;
+		    end
+
+		    else if (erase_done) begin
+		        response_tx_bits <= {32'd0, 8'd03, local_mac, code_version, board_type, 88'd0};
+		        state <= response;
+		    end
+
+		    else if (send_more) begin
+		        response_tx_bits <= {sequence_number, 8'd04, local_mac, code_version, board_type, checksum, 72'd0}; 
+		        state <= response;
+		    end
+
+		    else if (run && CC_data_ready) state <= CC_SEND;    // highest priority data 
+
+		    else if (run && mic_fifo_ready) state <= MIC_SEND;
+
+		    // High-priority start of a new wideband frame (1st packet)
+		    // Check ADC0 first; once its sp_data_ready0 clears via WB_ack0, ADC1 triggers on the next pass
+		    else if (run && wideband0 && sp_data_ready0) begin
+		        wb_sel <= 1'b0;
+		        state  <= WIDEBAND;
+		    end
+		    else if (run && wideband1 && sp_data_ready1) begin
+		        wb_sel <= 1'b1;
+		        state  <= WIDEBAND;
+		    end
+
+		    else if (run)    
+		    begin     
+		        if (port_index == NR) begin     // send remaining wideband packets only after all DDC data
+		            port_index <= 8'd0;
+		            if (wideband0 && send_wb_block0) begin
+		                wb_sel <= 1'b0;
+		                state  <= WIDEBAND;
+		            end
+		            else if (wideband1 && send_wb_block1) begin
+		                wb_sel <= 1'b1;
+		                state  <= WIDEBAND;
+		            end
+		        end
+		        else begin
+		            if (fifo_ready[port_index]) begin
+		                select <= port_index;
+		                state  <= RX_SEND;
+		            end
+		            port_index <= port_index + 1'd1;
+		        end
+		    end
+
+		    else if (!run) begin           // not running so reset all sequence numbers.
+		        Rx_sequence_number[0] <= 32'd0;
+		        if (NR > 1) Rx_sequence_number[1] <= 32'd0;
+		        if (NR > 2) Rx_sequence_number[2] <= 32'd0;
+		        if (NR > 3) Rx_sequence_number[3] <= 32'd0;
+		        if (NR > 4) Rx_sequence_number[4] <= 32'd0;
+		        if (NR > 5) Rx_sequence_number[5] <= 32'd0;
+		        if (NR > 6) Rx_sequence_number[6] <= 32'd0;
+		        if (NR > 7) Rx_sequence_number[7] <= 32'd0;
+		        mic_seq_number   <= 32'd0;
+		        CC_seq_number    <= 32'd0;
+		        spec_seq_number0 <= 32'd0;
+		        spec_seq_number1 <= 32'd0;
+		        wideband_count0  <= 8'd0;
+		        wideband_count1  <= 8'd0;
+		        send_wb_block0   <= 1'b0;
+		        send_wb_block1   <= 1'b0;
+		    end
+		end
+
 		CC_SEND:
 			begin 
 				udp_tx_length <= 16'd56 + PC_LENGTH; //16'd60 + PC_LENGTH;	//60 bytes of CC_data includes 4 bytes of seq number			
@@ -265,53 +287,76 @@ always @(posedge tx_clock)
 			end			
 
 	
-		WIDEBAND:
-			begin
-				udp_tx_length <= 16'd1024 + PC_LENGTH;				
-				udp_tx_request <= 1'b1;	
-				sdr_send_port <= Wideband_ADC_port;
-				WB_ack <= 1'b1; 			// ACK that we have seen the request
-				if (udp_tx_enable) begin
-					if (wideband_count == (Wideband_packets_per_frame - 8'd1)) begin 
-						wideband_count <= 0;
-						send_wb_block <= 0;  	// send last frame of wideband data 
-					end
-					else if (wideband_count == 0) begin
-						spec_seq_number <= 0;  	// starting new set of wideband samples
-						send_wb_block <= 1'b1;
-						wideband_count <= 8'b1;
-					end 
-					else wideband_count <= wideband_count + 8'd1;
-				tx_data <= spec_seq_number[31:24]; 	// ***** first byte gets loaded here as soon as udp_tx_enable is set !!!!! 
-				state <= WIDEBAND_2; 
-				end 
-			end
-			
-		WIDEBAND_2:
-			begin
-				WB_ack <= 1'b0; 
-				if (byte_no < udp_tx_length) begin    // spec_seq_number	
-					if (udp_tx_active) begin
-					case (byte_no)
-						16'd0: tx_data <= spec_seq_number[23:16];					
-						16'd1: begin
-							tx_data <= spec_seq_number[15:8];
-							sp_fifo_rdreq <= 1'b1;
-							end 						
-						16'd2: tx_data <= spec_seq_number[7:0];	
-						udp_tx_length - 16'd3: sp_fifo_rdreq <= 1'b0;
-					endcase
-					
-					if (byte_no > 16'd2) tx_data <= sp_fifo_rddata;
-					byte_no <= byte_no + 16'd1;
-					end 
-				end
-				else  begin  // all data sent so increment sequence number and block count 
-					spec_seq_number <= spec_seq_number + 32'b1; 
-					state <= IDLE; 		// all data sent so return to start
-				end
-			end			
-			
+		WIDEBAND: begin
+		  udp_tx_length  <= 16'd1024 + PC_LENGTH;
+		  udp_tx_request <= 1'b1;
+		  sdr_send_port  <= Wideband_ADC0_port + {15'd0, wb_sel}; // Base port for ADC0, Base+1 for ADC1
+  
+		  if (wb_sel == 1'b0) WB_ack0 <= 1'b1;
+		  else                WB_ack1 <= 1'b1;
+
+		  if (udp_tx_enable) begin
+		    if (wb_sel == 1'b0) begin
+		      if (wideband_count0 == (Wideband_packets_per_frame - 8'd1)) begin
+		        wideband_count0 <= 8'd0;
+		        send_wb_block0  <= 1'b0;
+		      end else if (wideband_count0 == 8'd0) begin
+		        spec_seq_number0 <= 32'd0;
+		        send_wb_block0   <= 1'b1;
+		        wideband_count0  <= 8'd1;
+		      end else begin
+		        wideband_count0  <= wideband_count0 + 8'd1;
+		      end
+		      tx_data <= spec_seq_number0[31:24];
+		    end else begin
+		      if (wideband_count1 == (Wideband_packets_per_frame - 8'd1)) begin
+		        wideband_count1 <= 8'd0;
+		        send_wb_block1  <= 1'b0;
+		      end else if (wideband_count1 == 8'd0) begin
+		        spec_seq_number1 <= 32'd0;
+		        send_wb_block1   <= 1'b1;
+		        wideband_count1  <= 8'd1;
+		      end else begin
+		        wideband_count1  <= wideband_count1 + 8'd1;
+		      end
+		      tx_data <= spec_seq_number1[31:24];
+		    end
+		    state <= WIDEBAND_2;
+		  end
+		end
+
+		WIDEBAND_2: begin
+		  WB_ack0 <= 1'b0;
+		  WB_ack1 <= 1'b0;
+
+		  if (byte_no < udp_tx_length) begin
+		    if (udp_tx_active) begin
+		      case (byte_no)
+		        16'd0: tx_data <= active_spec_seq[23:16];
+		        16'd1: begin
+		          tx_data <= active_spec_seq[15:8];
+		          if (wb_sel == 1'b0) sp_fifo_rdreq0 <= 1'b1;
+		          else                sp_fifo_rdreq1 <= 1'b1;
+		        end
+		        16'd2: tx_data <= active_spec_seq[7:0];
+		        udp_tx_length - 16'd3: begin
+		          sp_fifo_rdreq0 <= 1'b0;
+		          sp_fifo_rdreq1 <= 1'b0;
+		        end
+		      endcase
+
+		      if (byte_no > 16'd2)
+		        tx_data <= active_wb_data;
+
+		      byte_no <= byte_no + 16'd1;
+		    end
+		  end else begin
+		    if (wb_sel == 1'b0) spec_seq_number0 <= spec_seq_number0 + 32'd1;
+		    else                spec_seq_number1 <= spec_seq_number1 + 32'd1;
+		    state <= IDLE;
+		  end
+		end
+
 		RX_SEND:
 			begin
 				udp_tx_length <= 16'd1444;
